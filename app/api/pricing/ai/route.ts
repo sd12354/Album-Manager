@@ -51,6 +51,12 @@ export async function POST(request: Request) {
       { status: 403 }
     );
   }
+  if (typedAlbum.status === "sold") {
+    return NextResponse.json(
+      { error: "Sold albums cannot be repriced." },
+      { status: 409 }
+    );
+  }
 
   // Pull the latest pricing cache to give the AI real market context
   const { data: cacheRows } = await supabase
@@ -88,6 +94,21 @@ export async function POST(request: Request) {
       ebaySampleListings: ebayRaw.sampleListings as Array<{ price: number; title: string }> | undefined,
       currentSuggestedPrice,
     });
+
+    const { error: updateError } = await supabase
+      .from("albums")
+      .update({
+        suggested_price: result.suggestedPrice,
+        pricing_status: "priced",
+      })
+      .eq("id", albumId);
+
+    if (updateError) {
+      return NextResponse.json(
+        { error: "AI pricing succeeded, but the album could not be updated." },
+        { status: 500 }
+      );
+    }
 
     return NextResponse.json(result);
   } catch (err) {

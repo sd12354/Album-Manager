@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/client";
 import { getAppUrl } from "@/lib/site-url";
 import { isBackendOutageError } from "@/lib/backend-health";
+import { getSafeRedirectPath } from "@/lib/redirects";
 
 const PASSWORD_RULES = [
   { id: "length", label: "At least 8 characters", test: (p: string) => p.length >= 8 },
@@ -24,6 +25,11 @@ const PASSWORD_RULES = [
     test: (p: string) => /[^A-Za-z0-9]/.test(p),
   },
 ] as const;
+
+function getNextPath() {
+  if (typeof window === "undefined") return "/dashboard";
+  return getSafeRedirectPath(new URLSearchParams(window.location.search).get("next"));
+}
 
 export default function SignupPage() {
   const [email, setEmail] = useState("");
@@ -66,7 +72,9 @@ export default function SignupPage() {
         // Ensures the confirmation link (when email confirmation is enabled
         // in Supabase) returns the user to the canonical production app rather
         // than an ephemeral deployment URL or localhost.
-        emailRedirectTo: `${getAppUrl()}/login`,
+        emailRedirectTo: `${getAppUrl()}/auth/callback?next=${encodeURIComponent(
+          getNextPath()
+        )}`,
       },
     });
 
@@ -93,7 +101,7 @@ export default function SignupPage() {
     if (data.session) {
       // Email confirmation is disabled on the project — the user is already
       // signed in, so go straight to the dashboard.
-      router.push("/dashboard");
+      router.push(getNextPath());
       router.refresh();
     } else {
       // Confirmation is enabled — a verification email was sent. Show a
@@ -116,7 +124,15 @@ export default function SignupPage() {
           link to verify your account, then sign in.
         </p>
         <Button asChild className="mt-6 w-full" size="lg">
-          <Link href="/login">Go to Sign In</Link>
+          <Link
+            href={
+              getNextPath() === "/dashboard"
+                ? "/login"
+                : `/login?next=${encodeURIComponent(getNextPath())}`
+            }
+          >
+            Go to Sign In
+          </Link>
         </Button>
       </div>
     );
@@ -250,7 +266,14 @@ export default function SignupPage() {
 
       <p className="text-center text-sm">
         Already have an account?{" "}
-        <Link href="/login" className="font-medium text-accent hover:underline">
+        <Link
+          href={
+            getNextPath() === "/dashboard"
+              ? "/login"
+              : `/login?next=${encodeURIComponent(getNextPath())}`
+          }
+          className="font-medium text-accent hover:underline"
+        >
           Sign in
         </Link>
       </p>

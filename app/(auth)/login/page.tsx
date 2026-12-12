@@ -11,13 +11,25 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/client";
 import { isBackendOutageError } from "@/lib/backend-health";
+import { getSafeRedirectPath } from "@/lib/redirects";
+
+function getInitialError() {
+  if (typeof window === "undefined") return "";
+  const message = new URLSearchParams(window.location.search).get("error");
+  return message ?? "";
+}
+
+function getNextPath() {
+  if (typeof window === "undefined") return "/dashboard";
+  return getSafeRedirectPath(new URLSearchParams(window.location.search).get("next"));
+}
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(getInitialError);
   const router = useRouter();
   const supabase = createClient();
 
@@ -40,10 +52,16 @@ export default function LoginPage() {
       );
       setLoading(false);
     } else {
-      router.push("/dashboard");
+      router.push(getNextPath());
       router.refresh();
     }
   }
+
+  const nextPath = getNextPath();
+  const signupHref =
+    nextPath === "/dashboard"
+      ? "/signup"
+      : `/signup?next=${encodeURIComponent(nextPath)}`;
 
   return (
     <div className="w-full max-w-md animate-fade-in-up">
@@ -124,7 +142,7 @@ export default function LoginPage() {
       </div>
 
       <p className="text-center text-sm">
-        <Link href="/signup" className="font-medium text-accent hover:underline">
+        <Link href={signupHref} className="font-medium text-accent hover:underline">
           Create an account
         </Link>
       </p>
