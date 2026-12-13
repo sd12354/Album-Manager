@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { EbayConnectButton } from "@/components/ebay-connect-button";
 import { DiscogsConnectButton } from "@/components/discogs-connect-button";
 import { CollaboratorsSection } from "@/components/collaborators-section";
-import { getAppUrl } from "@/lib/site-url";
+import { authCallbackUrl } from "@/lib/redirects";
 import {
   Accordion,
   AccordionContent,
@@ -166,7 +166,7 @@ export function SettingsClient({
     const { error } = await supabase.auth.updateUser(
       { email: trimmed },
       {
-        emailRedirectTo: `${getAppUrl()}/settings`,
+        emailRedirectTo: authCallbackUrl("/settings"),
       }
     );
     if (error) {

@@ -2,15 +2,17 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { VinylLogo } from "@/components/vinyl-logo";
 import { VinylSpinner } from "@/components/vinyl-spinner";
+import { SupabaseConfigMessage } from "@/components/supabase-config-message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { isBackendOutageError } from "@/lib/backend-health";
+import { sanitizeRedirectPath } from "@/lib/redirects";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -19,10 +21,14 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
-  const supabase = createClient();
+  const searchParams = useSearchParams();
+  const next = sanitizeRedirectPath(searchParams.get("next"));
+  const supabaseConfigured = isSupabaseConfigured();
+  const supabase = supabaseConfigured ? createClient() : null;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!supabase) return;
     setLoading(true);
     setError("");
 
@@ -40,13 +46,17 @@ export default function LoginPage() {
       );
       setLoading(false);
     } else {
-      router.push("/dashboard");
+      router.push(next);
       router.refresh();
     }
   }
 
   return (
     <div className="w-full max-w-md animate-fade-in-up">
+      {!supabaseConfigured ? (
+        <SupabaseConfigMessage />
+      ) : (
+      <>
       <Link
         href="/"
         className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -124,7 +134,10 @@ export default function LoginPage() {
       </div>
 
       <p className="text-center text-sm">
-        <Link href="/signup" className="font-medium text-accent hover:underline">
+        <Link
+          href={next === "/dashboard" ? "/signup" : `/signup?next=${encodeURIComponent(next)}`}
+          className="font-medium text-accent hover:underline"
+        >
           Create an account
         </Link>
       </p>
@@ -135,6 +148,8 @@ export default function LoginPage() {
         </Link>
       </p>
     </div>
+      </>
+      )}
     </div>
   );
 }
