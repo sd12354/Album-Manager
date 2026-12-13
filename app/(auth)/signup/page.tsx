@@ -2,16 +2,17 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Eye, EyeOff, X } from "lucide-react";
 import { VinylLogo } from "@/components/vinyl-logo";
 import { VinylSpinner } from "@/components/vinyl-spinner";
+import { SupabaseConfigMessage } from "@/components/supabase-config-message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createClient } from "@/lib/supabase/client";
-import { getAppUrl } from "@/lib/site-url";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { isBackendOutageError } from "@/lib/backend-health";
+import { authCallbackUrl, sanitizeRedirectPath } from "@/lib/redirects";
 
 const PASSWORD_RULES = [
   { id: "length", label: "At least 8 characters", test: (p: string) => p.length >= 8 },
@@ -35,7 +36,10 @@ export default function SignupPage() {
   const [error, setError] = useState("");
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
   const router = useRouter();
-  const supabase = createClient();
+  const searchParams = useSearchParams();
+  const next = sanitizeRedirectPath(searchParams.get("next"));
+  const supabaseConfigured = isSupabaseConfigured();
+  const supabase = supabaseConfigured ? createClient() : null;
 
   const passwordChecks = PASSWORD_RULES.map((rule) => ({
     ...rule,
@@ -46,6 +50,7 @@ export default function SignupPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!supabase) return;
     setError("");
 
     if (!isPasswordStrong) {
@@ -66,7 +71,7 @@ export default function SignupPage() {
         // Ensures the confirmation link (when email confirmation is enabled
         // in Supabase) returns the user to the canonical production app rather
         // than an ephemeral deployment URL or localhost.
-        emailRedirectTo: `${getAppUrl()}/login`,
+        emailRedirectTo: authCallbackUrl(next),
       },
     });
 
@@ -93,7 +98,7 @@ export default function SignupPage() {
     if (data.session) {
       // Email confirmation is disabled on the project — the user is already
       // signed in, so go straight to the dashboard.
-      router.push("/dashboard");
+      router.push(next);
       router.refresh();
     } else {
       // Confirmation is enabled — a verification email was sent. Show a
@@ -116,10 +121,16 @@ export default function SignupPage() {
           link to verify your account, then sign in.
         </p>
         <Button asChild className="mt-6 w-full" size="lg">
-          <Link href="/login">Go to Sign In</Link>
+          <Link href={next === "/dashboard" ? "/login" : `/login?next=${encodeURIComponent(next)}`}>
+            Go to Sign In
+          </Link>
         </Button>
       </div>
     );
+  }
+
+  if (!supabaseConfigured) {
+    return <SupabaseConfigMessage />;
   }
 
   return (

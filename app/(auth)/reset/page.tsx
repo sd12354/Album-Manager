@@ -3,28 +3,31 @@
 import { useState } from "react";
 import Link from "next/link";
 import { VinylLogo } from "@/components/vinyl-logo";
+import { SupabaseConfigMessage } from "@/components/supabase-config-message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createClient } from "@/lib/supabase/client";
-import { getAppUrl } from "@/lib/site-url";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { isBackendOutageError } from "@/lib/backend-health";
+import { authCallbackUrl } from "@/lib/redirects";
 
 export default function ResetPage() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
-  const supabase = createClient();
+  const supabaseConfigured = isSupabaseConfigured();
+  const supabase = supabaseConfigured ? createClient() : null;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!supabase) return;
     setLoading(true);
     setError("");
 
     const trimmedEmail = email.trim();
     const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
-      redirectTo: `${getAppUrl()}/update-password`,
+      redirectTo: authCallbackUrl("/update-password"),
     });
 
     if (error) {
@@ -39,6 +42,10 @@ export default function ResetPage() {
       setSent(true);
     }
     setLoading(false);
+  }
+
+  if (!supabaseConfigured) {
+    return <SupabaseConfigMessage />;
   }
 
   return (
