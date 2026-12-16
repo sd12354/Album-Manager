@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 
@@ -15,12 +16,13 @@ export function EbayConnectButton({
   username,
   onStatusChange,
 }: EbayConnectButtonProps) {
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const supabase = createClient();
 
   async function handleConnect() {
     setLoading(true);
-    window.location.href = "/api/ebay/connect";
+    router.push("/api/ebay/connect");
   }
 
   async function handleDisconnect() {
