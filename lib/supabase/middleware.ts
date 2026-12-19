@@ -8,6 +8,7 @@ import {
   maintenanceAllowsEmail,
   markBackendUnhealthy,
 } from "@/lib/backend-health";
+import { buildLoginRedirectPath } from "@/lib/redirects";
 
 function redirectWithSessionCookies(url: URL, supabaseResponse: NextResponse) {
   const response = NextResponse.redirect(url);
@@ -112,7 +113,10 @@ export async function updateSession(request: NextRequest) {
 
   if (isProtected && !user) {
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
+    const loginPath = buildLoginRedirectPath(pathname, request.nextUrl.search);
+    const [loginPathname, loginSearch = ""] = loginPath.split("?");
+    url.pathname = loginPathname;
+    url.search = loginSearch ? `?${loginSearch}` : "";
     return redirectWithSessionCookies(url, supabaseResponse);
   }
 
