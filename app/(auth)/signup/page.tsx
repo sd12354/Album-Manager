@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/client";
+import { getAuthCallbackUrl } from "@/lib/redirects";
 import { getAppUrl } from "@/lib/site-url";
 import { isBackendOutageError } from "@/lib/backend-health";
 
@@ -63,10 +64,9 @@ export default function SignupPage() {
       email,
       password,
       options: {
-        // Ensures the confirmation link (when email confirmation is enabled
-        // in Supabase) returns the user to the canonical production app rather
-        // than an ephemeral deployment URL or localhost.
-        emailRedirectTo: `${getAppUrl()}/login`,
+        // Route through our PKCE callback on the canonical app URL, never an
+        // ephemeral deployment URL or localhost.
+        emailRedirectTo: getAuthCallbackUrl("/dashboard", getAppUrl()),
       },
     });
 
@@ -113,7 +113,7 @@ export default function SignupPage() {
         <p className="mt-3 text-sm text-muted-foreground">
           We sent a confirmation link to{" "}
           <span className="font-medium text-foreground">{email}</span>. Click the
-          link to verify your account, then sign in.
+          link to verify your account and open your dashboard.
         </p>
         <Button asChild className="mt-6 w-full" size="lg">
           <Link href="/login">Go to Sign In</Link>
