@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
@@ -11,6 +11,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/client";
 import { isBackendOutageError } from "@/lib/backend-health";
+import { safeNextFromSearchParams } from "@/lib/redirects";
+
+function callbackErrorMessage(code: string | null): string {
+  switch (code) {
+    case "auth_callback_failed":
+      return "We could not finish signing you in. Please try again.";
+    case "auth_link_expired":
+      return "This sign-in link is invalid or has expired. Request a new link and try again.";
+    default:
+      return "";
+  }
+}
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -20,6 +32,12 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const router = useRouter();
   const supabase = createClient();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const message = callbackErrorMessage(params.get("error"));
+    if (message) setError(message);
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -40,7 +58,10 @@ export default function LoginPage() {
       );
       setLoading(false);
     } else {
-      router.push("/dashboard");
+      const next = safeNextFromSearchParams(
+        new URLSearchParams(window.location.search)
+      );
+      router.push(next);
       router.refresh();
     }
   }
